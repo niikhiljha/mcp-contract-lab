@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Contract Lab — lint, test &amp; diff your MCP tool contracts</title>
+<meta name="description" content="Paste an MCP tools/list payload. Get a contract score, security lint, generated test payloads that actually run, and a breaking-change diff between versions.">
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--line:#24304a;--text:#e8edf7;--muted:#9aa7bf;--accent:#6ea8fe;--accent2:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--crit:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#1d2a4d 0,transparent 60%),var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 18px 64px}
+header{padding:28px 0 8px}
+.badge{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:14px 0 10px}
+h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);max-width:760px;font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{margin:0 0 6px;font-size:18px}
+.card p.hint{color:var(--muted);margin:0 0 12px;font-size:14px}
+textarea{width:100%;min-height:300px;resize:vertical;background:#0d1322;color:#dbe7ff;border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+button{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 14px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600}
+button:hover{border-color:var(--accent)}
+button.primary{background:linear-gradient(90deg,#2563eb,#7c3aed);border:none;color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+button.chip[aria-pressed="true"]{background:#24365e;border-color:var(--accent)}
+label.file{display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);cursor:pointer;font-size:14px;font-weight:600}
+label.file input{display:none}
+.error{display:none;margin-top:12px;padding:11px 13px;border:1px solid #7f1d1d;background:#2a1215;color:#fecaca;border-radius:10px;font-size:14px;white-space:pre-wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+.stat .num{font-size:34px;font-weight:800;line-height:1}
+.stat .lbl{color:var(--muted);font-size:13px;margin-top:6px}
+.sev{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.sev button{font-size:13px;padding:6px 11px;border-radius:999px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.issue{border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--panel)}
+.issue.critical{border-left-color:var(--crit)}.issue.high{border-left-color:var(--bad)}
+.issue.medium{border-left-color:var(--warn)}.issue.low{border-left-color:var(--accent)}
+.issue .meta{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.issue .msg{font-weight:650;margin:3px 0}
+.issue .fix{color:var(--muted);font-size:14px}
+.tool{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;background:var(--panel)}
+.tool-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.tool-name{font:700 16px ui-monospace,Menlo,Consolas,monospace}
+.score{font-weight:800;padding:2px 10px;border-radius:999px;border:1px solid var(--line)}
+.score.good{color:var(--ok)}.score.mid{color:var(--warn)}.score.bad{color:var(--bad)}
+.tool-desc{color:var(--muted);font-size:14px;margin:6px 0}
+.params{font-size:13px;color:var(--muted)}
+.params code{background:#0d1322;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px;color:#dbe7ff}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:650;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td code{font:12px ui-monospace,Menlo,Consolas,monospace;color:#c7d7f5;word-break:break-all}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+.section{margin-top:34px}
+.section h2{font-size:22px;margin:0 0 8px}
+.muted{color:var(--muted)}
+.change{padding:10px 13px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--panel)}
+.change.breaking{border-left:4px solid var(--crit)}.change.feature{border-left:4px solid var(--ok)}
+.change.warning{border-left:4px solid var(--warn)}.change.info{border-left:4px solid var(--accent)}
+.verdict{font-size:18px;font-weight:750;margin:12px 0 4px}
+footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:18px}
+.hidden{display:none}
+@media(max-width:520px){textarea{min-height:220px}.stat .num{font-size:27px}th:nth-child(3),td:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">Model Context Protocol · Agent tooling</span>
+  <h1>MCP <span class="grad">Contract Lab</span></h1>
+  <p class="sub">Paste your MCP server's <code>tools/list</code> output. Get a contract score, a security lint
+  (destructive tools claiming to be read-only, secrets in schemas, payments with no idempotency),
+  generated test payloads that actually run against your schema, and a breaking-change diff between versions.</p>
+</header>
+
+<div class="grid">
+  <section class="card" aria-label="Tool contract input">
+    <h2>1 · Your tool contract</h2>
+    <p class="hint">Accepts a JSON-RPC <code>tools/list</code> response, <code>{"tools":[...]}</code>, a bare list, or one tool object. Nothing is stored.</p>
+    <textarea id="input" spellcheck="false" aria-label="MCP tools JSON"></textarea>
+    <div class="row">
+      <button class="primary" id="analyzeBtn">Analyse contract</button>
+      <button id="formatBtn">Format JSON</button>
+      <label class="file">Upload .json<input type="file" id="fileInput" accept=".json,application/json"></label>
+      <button id="clearBtn">Clear</button>
+    </div>
+    <div class="row" id="sampleRow" aria-label="Load a sample"></div>
+    <div class="error" id="errorBox" role="alert"></div>
+  </section>
+
+  <section class="card" aria-label="Version diff">
+    <h2>2 · Breaking-change diff</h2>
+    <p class="hint">Paste the <em>next</em> version of the same tool set. The lab compares it with the contract on the left and recommends a semver bump.</p>
+    <textarea id="inputV2" spellcheck="false" aria-label="Next version MCP tools JSON" placeholder='{"tools": [ ...next version... ]}'></textarea>
+    <div class="row">
+      <button class="primary" id="diffBtn">Diff against left</button>
+      <button id="copyToV2Btn">Copy left → right</button>
+      <button id="demoDiffBtn">Try a breaking change</button>
+    </div>
+    <div id="diffOut"></div>
+  </section>
+</div>
+
+<section id="results" class="hidden" aria-live="polite">
+  <div class="stats">
+    <div class="stat"><div class="num" id="statScore">–</div><div class="lbl">Contract score / 100</div></div>
+    <div class="stat"><div class="num" id="statGrade">–</div><div class="lbl">Grade</div></div>
+    <div class="stat"><div class="num" id="statTools">–</div><div class="lbl">Tools analysed</div></div>
+    <div class="stat"><div class="num" id="statTests">–</div><div class="lbl">Generated tests passed</div></div>
+  </div>
+
+  <div class="section">
+    <h2>Issues</h2>
+    <p class="muted" id="issueSummary"></p>
+    <div class="sev" id="sevFilters"></div>
+    <div id="issueList"></div>
+    <div class="row">
+      <button id="exportMdBtn">Download Markdown report</button>
+      <button id="exportJsonBtn">Download JSON report</button>
+      <button id="copyMdBtn">Copy report</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Tools &amp; generated tests</h2>
+    <p class="muted">Every case below was executed against a JSON-Schema validator: valid payloads synthesised from your schema,
+    missing-required, wrong-type, invalid-enum, boundary, hallucinated-field and injection probes.
+    A failing “valid” case means your schema cannot be satisfied as written.</p>
+    <div id="toolList"></div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>How it works</h2>
+  <p class="muted">A pure-Python engine (no external services) lints naming, descriptions, JSON-Schema hygiene and
+  annotation honesty — <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, <code>openWorldHint</code> —
+  then generates deterministic test payloads and runs them through a JSON-Schema-subset validator.
+  The same engine powers the FastAPI backend and the serverless API, so local and deployed behaviour never drift.</p>
+</section>
+
+<footer>
+  Built by Nikhil Kumar Jha — Software Engineer ·
+  <a href="https://github.com/niikhiljha/mcp-contract-lab">Source on GitHub</a>
+</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastResult = null, activeFilter = "all";
+const SEV_COLORS = {critical:"#ef4444", high:"#f87171", medium:"#fbbf24", low:"#6ea8fe"};
+
+function esc(s){return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function showError(msg){const b=$("errorBox"); b.textContent=msg; b.style.display=msg?"block":"none";}
+async function api(body){
+  const r = await fetch("/api/contract", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const data = await r.json().catch(()=>({error:"Server returned a non-JSON response."}));
+  if(!r.ok) throw new Error(data.error || ("Request failed ("+r.status+")"));
+  return data;
+}
+function parseInput(id){
+  const raw = $(id).value.trim();
+  if(!raw) throw new Error("Paste a tools/list payload first, or load a sample.");
+  try { return JSON.parse(raw); }
+  catch(e){ throw new Error("That is not valid JSON: " + e.message); }
+}
+
+async function loadSample(key){
+  showError("");
+  try{
+    const data = await api({action:"sample", key});
+    $("input").value = JSON.stringify(data.payload, null, 2);
+    await analyze();
+  }catch(e){ showError(e.message); }
+}
+async function initSamples(){
+  try{
+    const {samples} = await api({action:"samples"});
+    $("sampleRow").innerHTML = Object.entries(samples)
+      .map(([k,label])=>`<button data-sample="${esc(k)}">${esc(label)}</button>`).join("");
+    document.querySelectorAll("[data-sample]").forEach(b=>b.onclick=()=>loadSample(b.dataset.sample));
+    await loadSample("orders");
+  }catch(e){ showError("Could not reach the analysis API: " + e.message); }
+}
+
+function scoreClass(s){return s>=75?"good":s>=50?"mid":"bad";}
+
+function renderIssues(){
+  const list = lastResult.issues.filter(i=>activeFilter==="all"||i.severity===activeFilter);
+  $("issueList").innerHTML = list.length ? list.map(i=>`
+    <div class="issue ${esc(i.severity)}">
+      <div class="meta">${esc(i.severity)} · ${esc(i.code)} · ${esc(i.tool)}</div>
+      <div class="msg">${esc(i.message)}</div>
+      <div class="fix">Fix: ${esc(i.fix)}</div>
+    </div>`).join("")
+    : `<p class="muted">No ${activeFilter==="all"?"":activeFilter+" "}issues. Clean contract.</p>`;
+}
+
+function render(result){
+  lastResult = result; activeFilter = "all";
+  $("results").classList.remove("hidden");
+  $("statScore").textContent = result.overall_score;
+  $("statGrade").textContent = result.grade;
+  $("statTools").textContent = result.tool_count;
+  $("statTests").textContent = result.test_summary.passed + "/" + result.test_summary.total;
+  const b = result.by_severity;
+  $("issueSummary").textContent =
+    `${result.issues.length} issue(s) across ${result.tool_count} tool(s), analysed in ${result.elapsed_ms} ms.`;
+  $("sevFilters").innerHTML =
+    [`<button class="chip" data-filter="all" aria-pressed="true">All (${result.issues.length})</button>`]
+    .concat(Object.keys(SEV_COLORS).map(s=>
+      `<button class="chip" data-filter="${s}" aria-pressed="false"><span class="dot" style="background:${SEV_COLORS[s]}"></span>${s} (${b[s]})</button>`))
+    .join("");
+  document.querySelectorAll("[data-filter]").forEach(btn=>btn.onclick=()=>{
+    activeFilter = btn.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(x=>x.setAttribute("aria-pressed", x===btn ? "true":"false"));
+    renderIssues();
+  });
+  renderIssues();
+  $("toolList").innerHTML = result.tools.map(t=>`
+    <div class="tool">
+      <div class="tool-head">
+        <span class="tool-name">${esc(t.name || "(unnamed)")}</span>
+        <span class="score ${scoreClass(t.score)}">${t.score}/100</span>
+      </div>
+      <p class="tool-desc">${esc(t.description || "No description.")}</p>
+      <div class="params">Parameters: ${t.params.length ? t.params.map(p=>`<code>${esc(p)}${t.required.includes(p)?" *":""}</code>`).join("") : "none"}
+      ${Object.keys(t.annotations).length ? " · Annotations: " + Object.entries(t.annotations).map(([k,v])=>`<code>${esc(k)}=${esc(v)}</code>`).join("") : " · No annotations"}</div>
+      <details>
+        <summary>Generated tests (${t.tests.filter(x=>x.passed).length}/${t.tests.length} behaved as expected)</summary>
+        <table><thead><tr><th>Case</th><th>Payload</th><th>Expected</th><th>Result</th><th>Note</th></tr></thead>
+        <tbody>${t.tests.map(x=>`<tr>
+          <td>${esc(x.kind)}</td>
+          <td><code>${esc(JSON.stringify(x.payload))}</code>${x.errors.length?`<br><span class="muted">${esc(x.errors.join("; "))}</span>`:""}</td>
+          <td>${esc(x.expect.replace("_"," / "))}</td>
+          <td class="${x.passed?"pass":"fail"}">${esc(x.result)}${x.passed?"":" ✗"}</td>
+          <td class="muted">${esc(x.note)}</td></tr>`).join("")}
+        </tbody></table>
+      </details>
+    </div>`).join("");
+}
+
+async function analyze(){
+  showError("");
+  const btn = $("analyzeBtn"); btn.disabled = true; btn.textContent = "Analysing…";
+  try{ render(await api({action:"analyze", payload:parseInput("input")})); }
+  catch(e){ showError(e.message); }
+  finally{ btn.disabled=false; btn.textContent="Analyse contract"; }
+}
+
+function markdownReport(){
+  if(!lastResult) return "";
+  const r = lastResult;
+  let md = `# MCP Contract Report\n\nScore: **${r.overall_score}/100 (${r.grade})** · Tools: ${r.tool_count} · ` +
+    `Generated tests: ${r.test_summary.passed}/${r.test_summary.total} behaved as expected\n\n## Issues\n\n`;
+  md += r.issues.length ? r.issues.map(i=>
+    `- **[${i.severity}] ${i.tool}** — ${i.message}\n  - Fix: ${i.fix}`).join("\n") : "No issues found.";
+  md += "\n\n## Tools\n\n" + r.tools.map(t=>
+    `- \`${t.name}\` — ${t.score}/100, params: ${t.params.join(", ") || "none"}`).join("\n") + "\n";
+  return md;
+}
+function download(name, text, type){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+$("analyzeBtn").onclick = analyze;
+$("formatBtn").onclick = ()=>{ try{ $("input").value = JSON.stringify(parseInput("input"), null, 2); showError(""); }catch(e){ showError(e.message); } };
+$("clearBtn").onclick = ()=>{ $("input").value=""; $("results").classList.add("hidden"); showError(""); };
+$("fileInput").onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  $("input").value = await f.text(); analyze();
+};
+$("exportMdBtn").onclick = ()=>download("mcp-contract-report.md", markdownReport(), "text/markdown");
+$("exportJsonBtn").onclick = ()=>download("mcp-contract-report.json", JSON.stringify(lastResult, null, 2), "application/json");
+$("copyMdBtn").onclick = async e=>{
+  await navigator.clipboard.writeText(markdownReport());
+  e.target.textContent = "Copied ✓"; setTimeout(()=>e.target.textContent="Copy report", 1600);
+};
+$("copyToV2Btn").onclick = ()=>{ $("inputV2").value = $("input").value; };
+$("demoDiffBtn").onclick = ()=>{
+  try{
+    const data = parseInput("input");
+    const tools = (data.result ? data.result.tools : data.tools) || data;
+    const copy = JSON.parse(JSON.stringify(tools));
+    if(copy[0]){
+      copy[0].inputSchema = copy[0].inputSchema || {type:"object", properties:{}};
+      copy[0].inputSchema.properties = copy[0].inputSchema.properties || {};
+      copy[0].inputSchema.properties.tenant_id = {type:"string", description:"Tenant ID"};
+      copy[0].inputSchema.required = [...(copy[0].inputSchema.required||[]), "tenant_id"];
+    }
+    if(copy.length > 1) copy.splice(copy.length-1, 1);
+    $("inputV2").value = JSON.stringify({tools:copy}, null, 2);
+    $("diffBtn").click();
+  }catch(e){ showError(e.message); }
+};
+$("diffBtn").onclick = async ()=>{
+  const out = $("diffOut"); out.innerHTML = "<p class='muted'>Diffing…</p>";
+  try{
+    const d = await api({action:"diff", old:parseInput("input"), new:parseInput("inputV2")});
+    out.innerHTML =
+      `<div class="verdict" style="color:${d.compatible?"var(--ok)":"var(--bad)"}">` +
+      `${d.compatible ? "Backward compatible" : d.breaking + " breaking change(s)"} · recommended bump: ${esc(d.semver_bump)}</div>` +
+      `<p class="muted">${d.old_count} tool(s) → ${d.new_count} tool(s), ${d.features} feature change(s).</p>` +
+      (d.changes.length ? d.changes.map(c=>
+        `<div class="change ${esc(c.level)}"><strong>${esc(c.level)}</strong> · <code>${esc(c.tool)}</code> — ${esc(c.message)}</div>`).join("")
+        : "<p class='muted'>No differences.</p>");
+  }catch(e){ out.innerHTML = `<div class="error" style="display:block">${esc(e.message)}</div>`; }
+};
+
+initSamples();
+</script>
+</body>
+</html>
